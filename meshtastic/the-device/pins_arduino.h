@@ -16,4 +16,3 @@ static const uint8_t SCL = 1;
 static const uint8_t SDA = 2;
 
 #endif
-
