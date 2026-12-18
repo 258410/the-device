@@ -32,4 +32,3 @@
 #define TCXO_OPTIONAL
 #define LORA_CS SX126X_CS
 #define LORA_DIO1 SX126X_DIO1
-
