@@ -1,5 +1,7 @@
-#define UART_TX 43
-#define UART_RX 44
+#define NO_GPS 1
+#define HAS_GPS 0
+#undef GPS_RX_PIN
+#undef GPS_TX_PIN
 
 #define I2C_SCL SCL
 #define I2C_SDA SDA
@@ -30,3 +32,4 @@
 #define TCXO_OPTIONAL
 #define LORA_CS SX126X_CS
 #define LORA_DIO1 SX126X_DIO1
+

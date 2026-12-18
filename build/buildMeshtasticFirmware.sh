@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
+cd "$script_dir" || exit 1
+
 packages=(
     cppcheck libbluetooth-dev libsdbus-c++-dev libgpiod-dev libyaml-cpp-dev
     libjsoncpp-dev lsb-release make build-essential libssl-dev zlib1g-dev
@@ -120,15 +123,27 @@ python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
 pio pkg install -e the-device || exit 1
 pio pkg install -e the-E32-device || exit 1
 
+rm -rf -- release || exit 1
 mkdir -p release || exit 1
-./bin/build-esp32.sh the-device || exit 1
-# later build the E32 device firmware
-# ./bin/build-esp32.sh the-E32-device
+build_output_dir=$(mktemp -d ../.meshtastic-firmware-build.XXXXXX) || exit 1
+trap 'rm -rf -- "$build_output_dir"' EXIT
+mkdir -p "$build_output_dir/the-device/release" "$build_output_dir/the-E32-device/release" || exit 1
 
+./bin/build-esp32.sh the-device || exit 1
 if ! compgen -G 'release/firmware-the-device-*.factory.bin' >/dev/null; then
     echo "The build did not produce the-device factory firmware." >&2
     exit 1
 fi
+
+cp -a release/. "$build_output_dir/the-device/release/" || exit 1
+
+./bin/build-esp32.sh the-E32-device || exit 1
+if ! compgen -G 'release/firmware-the-E32-device-*.factory.bin' >/dev/null; then
+    echo "The build did not produce the-E32-device factory firmware." >&2
+    exit 1
+fi
+
+cp -a release/. "$build_output_dir/the-E32-device/release/" || exit 1
 
 if [ ! -s release/mt-esp32s3-ota.bin ]; then
     ota_tmp=$(mktemp release/.mt-esp32s3-ota.XXXXXX) || exit 1
@@ -147,4 +162,10 @@ if [ ! -s release/mt-esp32s3-ota.bin ]; then
     fi
 fi
 
-tar -czf "meshtastic-firmware-the-device-${fileName#v}.tar.gz" release || exit 1
+cp -a release/mt-esp32s3-ota.bin "$build_output_dir/the-device/release/" || exit 1
+cp -a release/mt-esp32s3-ota.bin "$build_output_dir/the-E32-device/release/" || exit 1
+
+tar -czf "$script_dir/meshtastic-firmware-the-device-${fileName#v}.tar.gz" \
+    -C "$build_output_dir/the-device" release || exit 1
+tar -czf "$script_dir/meshtastic-firmware-the-E32-device-${fileName#v}.tar.gz" \
+    -C "$build_output_dir/the-E32-device" release || exit 1
