@@ -3,7 +3,7 @@
 # current release-v2.8.3.65961e2 has blutooth issues, so let's build 2.8.1
 
 # Release configuration - Edit this to select which firmware version to build
-FIRMWARE_RELEASE="${FIRMWARE_RELEASE:-v2.8.1.8e6a88d}"
+FIRMWARE_RELEASE="${FIRMWARE_RELEASE:-v2.8.0.47db0e3}"
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
 cd "$script_dir" || exit 1
@@ -95,10 +95,6 @@ fi
 
 cd "$firmware_dir" || exit 1
 
-# Workaround for SCons/Fortran issue - disable unused Fortran compiler detection
-export SCONS_SKIP_TOOLS="gfortran,g77,ifort,f90,f95"
-export SKIP_SUBMODULES="1"
-
 replace() {
     python - "$1" "$2" "$3" <<'PY'
 import os
@@ -128,14 +124,6 @@ replace 'src/mesh/RadioInterface.cpp' \
 
 git submodule update --init --recursive || exit 1
 python -m pip install --upgrade pip setuptools wheel || exit 1
-
-# Use specific stable versions known to work with ESP-IDF 5.5
-echo "Installing stable SCons version..."
-python -m pip install 'scons==4.6.0' || exit 1
-
-echo "Installing stable PlatformIO version..."
-python -m pip install 'platformio==6.1.14' || exit 1
-
 python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
 
 # Clear PlatformIO cache to rebuild dependencies cleanly
