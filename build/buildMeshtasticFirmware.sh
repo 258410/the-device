@@ -127,6 +127,17 @@ replace 'src/mesh/RadioInterface.cpp' \
     'RDEF(UA_433, 433.0f, 434.7f, 100, 22' || exit 1
 
 git submodule update --init --recursive || exit 1
+
+# AGGRESSIVE CLEANUP - Remove all PlatformIO caches and environments
+# This forces a complete rebuild of all tools
+echo "Performing aggressive cleanup..."
+rm -rf ~/.platformio || true
+rm -rf ~/.pio-build-venv || true
+rm -rf ~/.pio-build-core || true
+
+# Wait a moment for filesystem sync
+sleep 2
+
 python -m pip install --upgrade pip setuptools wheel || exit 1
 
 # Install requirements if the file exists
@@ -134,16 +145,30 @@ if [ -f ".github/actions/setup-base/requirements.txt" ]; then
     python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
 fi
 
-# Fix the SCons 4.8.1 vs 4.11.1 mismatch for pioarduino platform 55.03.312-1
-# PlatformIO Core pins SCons 4.8.1 but pioarduino needs 4.11.1
-# See: https://github.com/chinderdelis/meshtastic-arduino-nesso-n1#build-troubleshooting
+# Now PlatformIO will be freshly installed and will download fresh tool-scons
+echo "Installing fresh PlatformIO..."
+python -m pip install --upgrade platformio || exit 1
+
+# Wait for PlatformIO to initialize
+sleep 3
+
+# After first pio run, patch the dependencies.py files
+echo "First PlatformIO initialization (this downloads toolchains)..."
+pio --version || true
+
+# Now patch all dependencies.py files for SCons 4.11.1
 echo "Fixing SCons version requirement in PlatformIO dependencies..."
-find ~/.platformio -name "dependencies.py" -type f | while read -r deps_file; do
-    if grep -q "tool-scons" "$deps_file" 2>/dev/null; then
-        echo "Updating $deps_file"
-        sed -i 's/"tool-scons": "~4\.8\.[0-9]*"/"tool-scons": "~4.11.1"/g' "$deps_file" || true
-    fi
+find ~/.platformio -name "dependencies.py" -type f 2>/dev/null | while read -r deps_file; do
+    echo "Patching: $deps_file"
+    sed -i 's/"tool-scons": "~4\.8\.[0-9]*"/"tool-scons": "~4.11.1"/g' "$deps_file" || true
+    # Also try the exact format without ~
+    sed -i 's/"tool-scons": "4\.8\.[0-9]*"/"tool-scons": "4.11.1"/g' "$deps_file" || true
 done
+
+# Clear the cache again so PlatformIO re-reads the patched dependencies
+echo "Clearing PlatformIO cache after patching..."
+rm -rf ~/.platformio/penv || true
+rm -rf ~/.platformio/.cache || true
 
 pio pkg install -e the-device || exit 1
 pio pkg install -e the-E32-device || exit 1
