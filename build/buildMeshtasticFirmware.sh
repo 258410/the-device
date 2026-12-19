@@ -132,12 +132,11 @@ python -m pip install --upgrade platformio || exit 1
 python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
 
 # Clear PlatformIO's internal venv cache (the one it creates for ESP-IDF)
-# This fixes SCons/Python 3.14 incompatibility
+# This fixes SCons/Python 3.11 incompatibility
 echo "Clearing PlatformIO toolchain cache..."
 rm -rf "$PYENV_ROOT/versions/3.14.10/envs/pio-*" || true
 rm -rf ~/.platformio/penv || true
 
-pio pkg update || exit 1
 pio pkg install -e the-device || exit 1
 pio pkg install -e the-E32-device || exit 1
 
