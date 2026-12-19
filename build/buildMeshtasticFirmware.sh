@@ -124,7 +124,13 @@ replace 'src/mesh/RadioInterface.cpp' \
 
 git submodule update --init --recursive || exit 1
 python -m pip install --upgrade pip setuptools wheel || exit 1
-python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
+# python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
+
+python -m pip install --upgrade pip
+        pip install -U --no-build-isolation --no-cache-dir "setuptools<72"
+        pip install -U platformio adafruit-nrfutil --no-build-isolation
+        pip install -U poetry --no-build-isolation
+        pip install -U meshtastic --pre --no-build-isolation
 
 # Clear PlatformIO cache to rebuild dependencies cleanly
 echo "Clearing PlatformIO cache..."
