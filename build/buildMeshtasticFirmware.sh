@@ -123,22 +123,22 @@ replace 'src/mesh/RadioInterface.cpp' \
     'RDEF(UA_433, 433.0f, 434.7f, 100, 22' || exit 1
 
 git submodule update --init --recursive || exit 1
-python -m pip install --upgrade pip || exit 1
+python -m pip install --upgrade pip setuptools wheel || exit 1
 
-# Upgrade PlatformIO to fix SCons/Python compatibility
+# Explicitly install/reinstall SCons to fix FortranCommon module issue
+echo "Installing SCons..."
+python -m pip install --upgrade --force-reinstall scons || exit 1
+
+# Upgrade PlatformIO
 echo "Upgrading PlatformIO..."
-python -m pip install --upgrade platformio || exit 1
+python -m pip install --upgrade --force-reinstall platformio || exit 1
 
 python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
 
-# Clear PlatformIO's internal venv cache (the one it creates for ESP-IDF)
-# This fixes SCons/Python incompatibility
-echo "Clearing PlatformIO toolchain cache..."
-rm -rf "$PYENV_ROOT/versions/3.14.10/envs/pio-*" || true
-rm -rf "$PYENV_ROOT/versions/3.11.11/envs/pio-*" || true
-rm -rf ~/.platformio/penv || true
-rm -rf ~/.platformio/.cache || true
-rm -rf ~/.platformio/packages || true
+# Clear PlatformIO cache to rebuild dependencies cleanly
+echo "Clearing PlatformIO cache..."
+rm -rf ~/.platformio/penv 2>/dev/null || true
+rm -rf ~/.platformio/.cache 2>/dev/null || true
 
 pio pkg install -e the-device || exit 1
 pio pkg install -e the-E32-device || exit 1
@@ -190,7 +190,9 @@ tar -czf "$script_dir/meshtastic-firmware-the-device-${fileName#v}.tar.gz" \
 tar -czf "$script_dir/meshtastic-firmware-the-E32-device-${fileName#v}.tar.gz" \
     -C "$build_output_dir/the-E32-device" release || exit 1
 
-# commands to build on rpi
-# git clone github.com/258410/the-device
 
-# bash build/release.sh v2.8.1
+# rm -rf ~/.venv
+# rm -rf ~/.platformio/penv ~/.platformio/.cache
+# cd ~/the-device
+# git pull
+# bash build/buildMeshtasticFirmware.sh
