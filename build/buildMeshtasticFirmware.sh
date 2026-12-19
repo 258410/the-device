@@ -129,27 +129,21 @@ replace 'src/mesh/RadioInterface.cpp' \
 git submodule update --init --recursive || exit 1
 python -m pip install --upgrade pip setuptools wheel || exit 1
 
-# Use separate PlatformIO installation to avoid SCons/pioarduino version conflicts
-# This is the solution from: https://github.com/chinderdelis/meshtastic-arduino-nesso-n1
-PIO_VENV_DIR="$HOME/.pio-build-venv"
-PIO_CORE_DIR="$HOME/.pio-build-core"
-
-echo "Setting up isolated PlatformIO environment..."
-if [ ! -d "$PIO_VENV_DIR" ]; then
-    python -m venv "$PIO_VENV_DIR" || exit 1
-    "$PIO_VENV_DIR/bin/pip" install --upgrade platformio || exit 1
-else
-    echo "Using existing PlatformIO venv at $PIO_VENV_DIR"
-fi
-
-# Set environment variables for isolated PlatformIO
-export PLATFORMIO_CORE_DIR="$PIO_CORE_DIR"
-export PATH="$PIO_VENV_DIR/bin:$PATH"
-
 # Install requirements if the file exists
 if [ -f ".github/actions/setup-base/requirements.txt" ]; then
     python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
 fi
+
+# Fix the SCons 4.8.1 vs 4.11.1 mismatch for pioarduino platform 55.03.312-1
+# PlatformIO Core pins SCons 4.8.1 but pioarduino needs 4.11.1
+# See: https://github.com/chinderdelis/meshtastic-arduino-nesso-n1#build-troubleshooting
+echo "Fixing SCons version requirement in PlatformIO dependencies..."
+find ~/.platformio -name "dependencies.py" -type f | while read -r deps_file; do
+    if grep -q "tool-scons" "$deps_file" 2>/dev/null; then
+        echo "Updating $deps_file"
+        sed -i 's/"tool-scons": "~4\.8\.[0-9]*"/"tool-scons": "~4.11.1"/g' "$deps_file" || true
+    fi
+done
 
 pio pkg install -e the-device || exit 1
 pio pkg install -e the-E32-device || exit 1
