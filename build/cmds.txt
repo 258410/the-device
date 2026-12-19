@@ -1,0 +1,16 @@
+win:
+cd C:\rpz\the-device\build
+
+# Build with default firmware (v2.8.0.47db0e3)
+bash docker-build.sh
+
+# Or specify different version
+bash docker-build.sh v2.8.1.8e6a88d
+rpi:
+cd ~/the-device/build
+
+# Install Docker if not already there
+curl -fsSL https://get.docker.com | sh
+
+# Build
+bash docker-build.sh v2.8.0.47db0e3
