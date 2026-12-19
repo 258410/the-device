@@ -34,6 +34,13 @@ fi
 
 fileName="$FIRMWARE_RELEASE"
 firmware_dir="firmware-$fileName"
+
+# Remove old firmware directory to force fresh clone
+if [ -e "$firmware_dir" ] || [ -L "$firmware_dir" ]; then
+    echo "Removing old firmware directory: $firmware_dir"
+    rm -rf "$firmware_dir" || exit 1
+fi
+
 if [ ! -e "$firmware_dir" ] && [ ! -L "$firmware_dir" ]; then
     git clone --branch "$fileName" --single-branch \
         https://github.com/meshtastic/firmware.git "$firmware_dir" || exit 1
@@ -169,6 +176,19 @@ done
 echo "Clearing PlatformIO cache after patching..."
 rm -rf ~/.platformio/penv || true
 rm -rf ~/.platformio/.cache || true
+
+# Additional fix: If dependencies.py still not patched, manually fix scons.py
+echo "Verifying SCons installation..."
+SCONS_PATH=$(find ~/.platformio -name "scons.py" -type f | head -1 | xargs dirname 2>/dev/null || echo "")
+if [ -n "$SCONS_PATH" ]; then
+    echo "Found SCons at: $SCONS_PATH"
+    # Check if FortranCommon issue exists
+    if ! python -c "from SCons.Tool import FortranCommon" 2>/dev/null; then
+        echo "Warning: FortranCommon not found, SCons may need updating"
+        # Try to reinstall the specific scons version
+        python -m pip install --upgrade --force-reinstall 'scons>=4.11.0' || true
+    fi
+fi
 
 pio pkg install -e the-device || exit 1
 pio pkg install -e the-E32-device || exit 1
