@@ -74,8 +74,8 @@ fi
 
 pyenv_init=$("$PYENV_ROOT/bin/pyenv" init - bash) || exit 1
 eval "$pyenv_init" || exit 1
-pyenv install --skip-existing 3.11.11 || exit 1
-pyenv shell 3.11.11 || exit 1
+pyenv install --skip-existing 3.10.14 || exit 1
+pyenv shell 3.10.14 || exit 1
 
 
 
@@ -87,8 +87,8 @@ if [ ! -f "$HOME/.venv/bin/activate" ]; then
     echo "Cannot activate virtual environment: $HOME/.venv/bin/activate is missing." >&2
     exit 1
 fi
-if ! "$HOME/.venv/bin/python" -c 'import sys; sys.exit(sys.version_info[:3] != (3, 11, 11))'; then
-    echo "The existing virtual environment must use Python 3.11.11; replace it before continuing." >&2
+if ! "$HOME/.venv/bin/python" -c 'import sys; sys.exit(sys.version_info[:3] != (3, 10, 14))'; then
+    echo "The existing virtual environment must use Python 3.10.14; replace it before continuing." >&2
     exit 1
 fi
 . "$HOME/.venv/bin/activate" || exit 1
@@ -132,10 +132,13 @@ python -m pip install --upgrade platformio || exit 1
 python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
 
 # Clear PlatformIO's internal venv cache (the one it creates for ESP-IDF)
-# This fixes SCons/Python 3.11 incompatibility
+# This fixes SCons/Python incompatibility
 echo "Clearing PlatformIO toolchain cache..."
 rm -rf "$PYENV_ROOT/versions/3.14.10/envs/pio-*" || true
+rm -rf "$PYENV_ROOT/versions/3.11.11/envs/pio-*" || true
 rm -rf ~/.platformio/penv || true
+rm -rf ~/.platformio/.cache || true
+rm -rf ~/.platformio/packages || true
 
 pio pkg install -e the-device || exit 1
 pio pkg install -e the-E32-device || exit 1
