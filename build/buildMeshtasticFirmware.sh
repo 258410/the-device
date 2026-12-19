@@ -95,6 +95,10 @@ fi
 
 cd "$firmware_dir" || exit 1
 
+# Workaround for SCons/Fortran issue - disable unused Fortran compiler detection
+export SCONS_SKIP_TOOLS="gfortran,g77,ifort,f90,f95"
+export SKIP_SUBMODULES="1"
+
 replace() {
     python - "$1" "$2" "$3" <<'PY'
 import os
@@ -125,13 +129,12 @@ replace 'src/mesh/RadioInterface.cpp' \
 git submodule update --init --recursive || exit 1
 python -m pip install --upgrade pip setuptools wheel || exit 1
 
-# Explicitly install/reinstall SCons to fix FortranCommon module issue
-echo "Installing SCons..."
-python -m pip install --upgrade --force-reinstall scons || exit 1
+# Use specific stable versions known to work with ESP-IDF 5.5
+echo "Installing stable SCons version..."
+python -m pip install 'scons==4.6.0' || exit 1
 
-# Upgrade PlatformIO
-echo "Upgrading PlatformIO..."
-python -m pip install --upgrade --force-reinstall platformio || exit 1
+echo "Installing stable PlatformIO version..."
+python -m pip install 'platformio==6.1.14' || exit 1
 
 python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
 
