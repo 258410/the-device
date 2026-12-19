@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
 
+# current release-v2.8.3.65961e2 has blutooth issues, so let's build 2.8.1
+
+# Release configuration - Edit this to select which firmware version to build
+FIRMWARE_RELEASE="${FIRMWARE_RELEASE:-v2.8.1.8e6a88d}"
+
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
 cd "$script_dir" || exit 1
 
@@ -27,7 +32,7 @@ if [ "${#missing_packages[@]}" -gt 0 ]; then
     sudo -A apt-get install -y "${missing_packages[@]}" || exit 1
 fi
 
-fileName="v2.8.3.65961e2"
+fileName="$FIRMWARE_RELEASE"
 firmware_dir="firmware-$fileName"
 if [ ! -e "$firmware_dir" ] && [ ! -L "$firmware_dir" ]; then
     git clone --branch "$fileName" --single-branch \
