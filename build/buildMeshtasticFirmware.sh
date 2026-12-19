@@ -3,7 +3,7 @@
 # current release-v2.8.3.65961e2 has blutooth issues, so let's build 2.8.1
 
 # Release configuration - Edit this to select which firmware version to build
-FIRMWARE_RELEASE="${FIRMWARE_RELEASE:-v2.8.0.47db0e3}"
+FIRMWARE_RELEASE="${FIRMWARE_RELEASE:-v2.8.1.8e6a88d}"
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
 cd "$script_dir" || exit 1
@@ -95,6 +95,10 @@ fi
 
 cd "$firmware_dir" || exit 1
 
+# Workaround for SCons/Fortran issue - disable unused Fortran compiler detection
+export SCONS_SKIP_TOOLS="gfortran,g77,ifort,f90,f95"
+export SKIP_SUBMODULES="1"
+
 replace() {
     python - "$1" "$2" "$3" <<'PY'
 import os
@@ -124,18 +128,28 @@ replace 'src/mesh/RadioInterface.cpp' \
 
 git submodule update --init --recursive || exit 1
 python -m pip install --upgrade pip setuptools wheel || exit 1
-# python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
 
-python -m pip install --upgrade pip
-        pip install -U --no-build-isolation --no-cache-dir "setuptools<72"
-        pip install -U platformio adafruit-nrfutil --no-build-isolation
-        pip install -U poetry --no-build-isolation
-        pip install -U meshtastic --pre --no-build-isolation
+# Use separate PlatformIO installation to avoid SCons/pioarduino version conflicts
+# This is the solution from: https://github.com/chinderdelis/meshtastic-arduino-nesso-n1
+PIO_VENV_DIR="$HOME/.pio-build-venv"
+PIO_CORE_DIR="$HOME/.pio-build-core"
 
-# Clear PlatformIO cache to rebuild dependencies cleanly
-echo "Clearing PlatformIO cache..."
-rm -rf ~/.platformio/penv 2>/dev/null || true
-rm -rf ~/.platformio/.cache 2>/dev/null || true
+echo "Setting up isolated PlatformIO environment..."
+if [ ! -d "$PIO_VENV_DIR" ]; then
+    python -m venv "$PIO_VENV_DIR" || exit 1
+    "$PIO_VENV_DIR/bin/pip" install --upgrade platformio || exit 1
+else
+    echo "Using existing PlatformIO venv at $PIO_VENV_DIR"
+fi
+
+# Set environment variables for isolated PlatformIO
+export PLATFORMIO_CORE_DIR="$PIO_CORE_DIR"
+export PATH="$PIO_VENV_DIR/bin:$PATH"
+
+# Install requirements if the file exists
+if [ -f ".github/actions/setup-base/requirements.txt" ]; then
+    python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
+fi
 
 pio pkg install -e the-device || exit 1
 pio pkg install -e the-E32-device || exit 1
