@@ -144,6 +144,19 @@ build_output_dir=$(mktemp -d ../.meshtastic-firmware-build.XXXXXX) || exit 1
 trap 'rm -rf -- "$build_output_dir"' EXIT
 mkdir -p "$build_output_dir/the-device/release" "$build_output_dir/the-E32-device/release" || exit 1
 
+if [ ! -f build.tar ]; then
+    echo "Downloading web UI v2.8.2..."
+    wget -O build.tar "https://github.com/meshtastic/web/releases/download/v2.8.2/build.tar" || exit 1
+    if [ ! -s build.tar ]; then
+        echo "Downloaded web UI is empty." >&2
+        rm -f build.tar
+        exit 1
+    fi
+    echo "Extracting web UI to data/static..."
+    tar -xf build.tar -C data/static || exit 1
+    rm -f build.tar
+fi
+
 ./bin/build-esp32.sh the-device || exit 1
 if ! compgen -G 'release/firmware-the-device-*.factory.bin' >/dev/null; then
     echo "The build did not produce the-device factory firmware." >&2
@@ -180,10 +193,27 @@ fi
 cp -a release/mt-esp32s3-ota.bin "$build_output_dir/the-device/release/" || exit 1
 cp -a release/mt-esp32s3-ota.bin "$build_output_dir/the-E32-device/release/" || exit 1
 
+# Include flashing utilities and documentation in release archives
+cp "$script_dir/flashFirmware.sh" "$build_output_dir/the-device/flashFirmware.sh" || exit 1
+cp "$script_dir/flashFirmware.sh" "$build_output_dir/the-E32-device/flashFirmware.sh" || exit 1
+cp "$script_dir/FLASHING.md" "$build_output_dir/the-device/FLASHING.md" || exit 1
+cp "$script_dir/FLASHING.md" "$build_output_dir/the-E32-device/FLASHING.md" || exit 1
+
 tar -czf "$script_dir/meshtastic-firmware-the-device-${fileName#v}.tar.gz" \
-    -C "$build_output_dir/the-device" release || exit 1
+    -C "$build_output_dir/the-device" release flashFirmware.sh FLASHING.md || exit 1
 tar -czf "$script_dir/meshtastic-firmware-the-E32-device-${fileName#v}.tar.gz" \
-    -C "$build_output_dir/the-E32-device" release || exit 1
+    -C "$build_output_dir/the-E32-device" release flashFirmware.sh FLASHING.md || exit 1
+
+echo ""
+echo "✓ Firmware build complete!"
+echo "Release archives:"
+echo "  - meshtastic-firmware-the-device-${fileName#v}.tar.gz"
+echo "  - meshtastic-firmware-the-E32-device-${fileName#v}.tar.gz"
+echo ""
+echo "To flash firmware:"
+echo "  tar -xzf meshtastic-firmware-the-device-*.tar.gz"
+echo "  bash flashFirmware.sh"
+echo ""
 
 
 

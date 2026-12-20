@@ -283,3 +283,14 @@ Currently contains: `.gitkeep` only (empty directory)
 4. Test thoroughly on target hardware for memory/flash constraints
 
 The infrastructure is **fully present and functional** - it's just disabled by default for resource-constrained boards.
+
+
+
+try:
+[env:my-variant]
+extends = esp32_base
+build_unflags =
+  -DMESHTASTIC_EXCLUDE_WEBSERVER=1
+build_flags =
+  ${esp32_base.build_flags}
+  -DMESHTASTIC_EXCLUDE_WEBSERVER=0
