@@ -1,27 +1,19 @@
 #!/usr/bin/env bash
 
-# current release-v2.8.3.65961e2 has blutooth issues, so let's build 2.8.1
-
-# Release configuration - Edit this to select which firmware version to build
-FIRMWARE_RELEASE="${FIRMWARE_RELEASE:-v2.8.1.8e6a88d}"
+FIRMWARE_RELEASE="${FIRMWARE_RELEASE:-v2.7.26.54e0d8d}"
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
 cd "$script_dir" || exit 1
 
 packages=(
-    cppcheck libbluetooth-dev libsdbus-c++-dev libgpiod-dev libyaml-cpp-dev
-    libjsoncpp-dev lsb-release make build-essential libssl-dev zlib1g-dev
-    libbz2-dev libreadline-dev libsqlite3-dev curl git libncursesw5-dev wget
-    xz-utils tk-dev libxml2-dev libxmlsec1-dev libffi-dev liblzma-dev libzstd-dev
+    cppcheck libbluetooth-dev libgpiod-dev libyaml-cpp-dev lsb-release
 )
 missing_packages=()
 
 # Skip package checks if running in Docker (dpkg-query won't be needed)
-if command -v dpkg-query >/dev/null 2>&1; then
-    if ! command -v docker &>/dev/null; then
-        echo "dpkg-query is required to check installed packages." >&2
-        exit 1
-    fi
+if ! command -v dpkg-query >/dev/null 2>&1; then
+    echo "dpkg-query is required to check installed packages." >&2
+    exit 1
 fi
 
 fileName="$FIRMWARE_RELEASE"
@@ -73,8 +65,8 @@ fi
 
 pyenv_init=$("$PYENV_ROOT/bin/pyenv" init - bash) || exit 1
 eval "$pyenv_init" || exit 1
-pyenv install --skip-existing 3.10.14 || exit 1
-pyenv shell 3.10.14 || exit 1
+pyenv install --skip-existing 3.11 || exit 1
+pyenv shell 3.11 || exit 1
 
 
 
@@ -86,17 +78,23 @@ if [ ! -f "$HOME/.venv/bin/activate" ]; then
     echo "Cannot activate virtual environment: $HOME/.venv/bin/activate is missing." >&2
     exit 1
 fi
-if ! "$HOME/.venv/bin/python" -c 'import sys; sys.exit(sys.version_info[:3] != (3, 10, 14))'; then
-    echo "The existing virtual environment must use Python 3.10.14; replace it before continuing." >&2
+if ! "$HOME/.venv/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 11))'; then
+    echo "The existing virtual environment must use Python 3.11; replace it before continuing." >&2
     exit 1
 fi
 . "$HOME/.venv/bin/activate" || exit 1
 
 cd "$firmware_dir" || exit 1
 
-# Workaround for SCons/Fortran issue - disable unused Fortran compiler detection
-export SCONS_SKIP_TOOLS="gfortran,g77,ifort,f90,f95"
-export SKIP_SUBMODULES="1"
+# Install PlatformIO with no build isolation
+python -m pip install --upgrade pip setuptools || exit 1
+pip install -U --no-build-isolation --no-cache-dir "setuptools<72" || exit 1
+pip install -U platformio adafruit-nrfutil --no-build-isolation || exit 1
+pip install -U poetry --no-build-isolation || exit 1
+pip install -U meshtastic --pre --no-build-isolation || exit 1
+
+# Upgrade PlatformIO
+pio upgrade || exit 1
 
 replace() {
     python - "$1" "$2" "$3" <<'PY'
@@ -124,56 +122,18 @@ PY
 replace 'src/mesh/RadioInterface.cpp' \
     'RDEF(UA_433, 433.0f, 434.7f, 10, 10' \
     'RDEF(UA_433, 433.0f, 434.7f, 100, 22' || exit 1
+replace 'src/mesh/RadioInterface.cpp' \
+    'RDEF(UA_433, 433.0f, 434.7f, 10, 0, 10' \
+    'RDEF(UA_433, 433.0f, 434.7f, 100, 0, 22' || exit 1
+replace 'src/mesh/RadioInterface.cpp' \
+    'RDEF(UA_868, 868.0f, 868.6f, 1, 0, 14' \
+    'RDEF(UA_868, 868.0f, 868.6f, 100, 0, 22' || exit 1
+
+
 
 git submodule update --init --recursive || exit 1
 
-# AGGRESSIVE CLEANUP - Remove all PlatformIO caches and environments
-# This forces a complete rebuild of all tools
-echo "Performing aggressive cleanup..."
-rm -rf ~/.platformio || true
-rm -rf ~/.pio-build-venv || true
-rm -rf ~/.pio-build-core || true
-
-# Wait a moment for filesystem sync
-sleep 2
-
 python -m pip install --upgrade pip setuptools wheel || exit 1
-
-# Install requirements if the file exists
-if [ -f ".github/actions/setup-base/requirements.txt" ]; then
-    python -m pip install -r .github/actions/setup-base/requirements.txt || exit 1
-fi
-
-# Now PlatformIO will be freshly installed and will download fresh tool-scons
-echo "Installing fresh PlatformIO..."
-python -m pip install --upgrade platformio || exit 1
-
-# Wait for PlatformIO to initialize
-sleep 3
-
-# After first pio run, patch the dependencies.py files
-echo "First PlatformIO initialization (this downloads toolchains)..."
-pio --version || true
-
-# Now patch all dependencies.py files for SCons 4.11.1
-echo "Fixing SCons version requirement in PlatformIO dependencies..."
-find ~/.platformio -name "dependencies.py" -type f 2>/dev/null | while read -r deps_file; do
-    echo "Patching: $deps_file"
-    sed -i 's/"tool-scons": "~4\.8\.[0-9]*"/"tool-scons": "~4.11.1"/g' "$deps_file" || true
-    # Also try the exact format without ~
-    sed -i 's/"tool-scons": "4\.8\.[0-9]*"/"tool-scons": "4.11.1"/g' "$deps_file" || true
-done
-
-# Clear the cache again so PlatformIO re-reads the patched dependencies
-echo "Clearing PlatformIO cache after patching..."
-rm -rf ~/.platformio/penv || true
-rm -rf ~/.platformio/.cache || true
-
-# Alternative approach: Use an older pioarduino platform that works with SCons 4.8.1
-# Or specify exact ESP-IDF version
-echo "Installing packages with compatible versions..."
-# Remove tool-scons from cache to force re-download
-rm -rf ~/.platformio/packages/tool-scons* || true
 
 pio pkg install -e the-device || exit 1
 pio pkg install -e the-E32-device || exit 1
