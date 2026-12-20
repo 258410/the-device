@@ -119,9 +119,9 @@ else:
     print(f"Updated: {path}")
 PY
 }
-replace 'src/mesh/RadioInterface.cpp' \
-    'RDEF(UA_433, 433.0f, 434.7f, 10, 10' \
-    'RDEF(UA_433, 433.0f, 434.7f, 100, 22' || exit 1
+# replace 'src/mesh/RadioInterface.cpp' \
+#     'RDEF(UA_433, 433.0f, 434.7f, 10, 10' \
+#     'RDEF(UA_433, 433.0f, 434.7f, 100, 22' || exit 1
 replace 'src/mesh/RadioInterface.cpp' \
     'RDEF(UA_433, 433.0f, 434.7f, 10, 0, 10' \
     'RDEF(UA_433, 433.0f, 434.7f, 100, 0, 22' || exit 1
