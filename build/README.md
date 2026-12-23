@@ -1,5 +1,7 @@
 # Quick Start: Flash Meshtastic with Web Client
 
+> **Outdated:** release archives now contain only `release/` with the firmware binaries. `flashFirmware.sh` and `FLASHING.md` are no longer included, so the flashing steps below do not work.
+
 ## 🚀 TL;DR - Flash in 3 Steps
 
 ### Step 1: Extract Archive

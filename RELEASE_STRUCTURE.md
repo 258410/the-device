@@ -1,5 +1,7 @@
 # Release Package Structure
 
+> **Outdated:** release archives now contain only `release/` with the firmware binaries. `flashFirmware.sh` and `FLASHING.md` are no longer included, so the parts below about them no longer apply.
+
 ## 📦 Archive Layout
 
 Each release archive now contains:

@@ -201,26 +201,16 @@ fi
 cp -a release/mt-esp32s3-ota.bin "$build_output_dir/the-device/release/" || exit 1
 cp -a release/mt-esp32s3-ota.bin "$build_output_dir/the-E32-device/release/" || exit 1
 
-# Include flashing utilities and documentation in release archives
-cp "$script_dir/flashFirmware.sh" "$build_output_dir/the-device/flashFirmware.sh" || exit 1
-cp "$script_dir/flashFirmware.sh" "$build_output_dir/the-E32-device/flashFirmware.sh" || exit 1
-cp "$script_dir/FLASHING.md" "$build_output_dir/the-device/FLASHING.md" || exit 1
-cp "$script_dir/FLASHING.md" "$build_output_dir/the-E32-device/FLASHING.md" || exit 1
-
 tar -czf "$script_dir/meshtastic-firmware-the-device-${fileName#v}.tar.gz" \
-    -C "$build_output_dir/the-device" release flashFirmware.sh FLASHING.md || exit 1
+    -C "$build_output_dir/the-device" release || exit 1
 tar -czf "$script_dir/meshtastic-firmware-the-E32-device-${fileName#v}.tar.gz" \
-    -C "$build_output_dir/the-E32-device" release flashFirmware.sh FLASHING.md || exit 1
+    -C "$build_output_dir/the-E32-device" release || exit 1
 
 echo ""
 echo "✓ Firmware build complete!"
 echo "Release archives:"
 echo "  - meshtastic-firmware-the-device-${fileName#v}.tar.gz"
 echo "  - meshtastic-firmware-the-E32-device-${fileName#v}.tar.gz"
-echo ""
-echo "To flash firmware:"
-echo "  tar -xzf meshtastic-firmware-the-device-*.tar.gz"
-echo "  bash flashFirmware.sh"
 echo ""
 echo "Build finished at $(date)"
 echo "Log file: $LOG_FILE"
