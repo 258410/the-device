@@ -5,6 +5,14 @@ FIRMWARE_RELEASE="${FIRMWARE_RELEASE:-v2.7.26.54e0d8d}"
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
 cd "$script_dir" || exit 1
 
+# Setup logging
+LOG_FILE="$script_dir/buildMeshtasticFirmware-$(date +%Y%m%d-%H%M%S).log"
+exec > >(tee -a "$LOG_FILE")
+exec 2>&1
+echo "Build started at $(date)"
+echo "Log file: $LOG_FILE"
+echo "================================"
+
 packages=(
     cppcheck libbluetooth-dev libgpiod-dev libyaml-cpp-dev lsb-release
 )
@@ -214,6 +222,8 @@ echo "To flash firmware:"
 echo "  tar -xzf meshtastic-firmware-the-device-*.tar.gz"
 echo "  bash flashFirmware.sh"
 echo ""
+echo "Build finished at $(date)"
+echo "Log file: $LOG_FILE"
 
 
 
