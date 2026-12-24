@@ -166,7 +166,40 @@ if [ ! -f build.tar ]; then
     rm -f build.tar
 fi
 
-./bin/build-esp32.sh the-device || exit 1
+# PlatformIO's mklittlefs rejects file names over 32 characters, which web UI v2.8.2 exceeds.
+# Rebuild the same version with the firmware's limit of 64.
+mklittlefs_src="$build_output_dir/mklittlefs"
+git clone https://github.com/earlephilhower/mklittlefs.git "$mklittlefs_src" || exit 1
+git -C "$mklittlefs_src" checkout -q 943d2f76736eef6630edd4933e42c3016194770b || exit 1
+git -C "$mklittlefs_src" submodule update --init || exit 1
+# main.cpp redefines the limit, which would disagree with the one lfs.c is built with.
+sed -i '/^#define LFS_NAME_MAX 32$/d' "$mklittlefs_src/main.cpp" || exit 1
+make -C "$mklittlefs_src" CPPFLAGS='-ULFS_NAME_MAX -DLFS_NAME_MAX=64' || exit 1
+
+mklittlefs_replaced=0
+for package_dir in "${PLATFORMIO_CORE_DIR:-$HOME/.platformio}"/packages/tool-mklittlefs*; do
+    if grep -q '"version": *"1\.203\.210628"' "$package_dir/package.json" 2>/dev/null; then
+        cp "$mklittlefs_src/mklittlefs" "$package_dir/mklittlefs" || exit 1
+        mklittlefs_replaced=1
+    fi
+done
+if [ "$mklittlefs_replaced" != 1 ]; then
+    echo "PlatformIO package tool-mklittlefs 1.203.210628 was not found." >&2
+    exit 1
+fi
+
+# mklittlefs exits successfully even when it cannot add a file, so check its output.
+build_variant() {
+    local build_log="$build_output_dir/$1.log"
+    ./bin/build-esp32.sh "$1" 2>&1 | tee "$build_log"
+    [ "${PIPESTATUS[0]}" -eq 0 ] || exit 1
+    if grep -q 'error adding file' "$build_log"; then
+        echo "The $1 filesystem image is missing files." >&2
+        exit 1
+    fi
+}
+
+build_variant the-device
 if ! compgen -G 'release/firmware-the-device-*.factory.bin' >/dev/null; then
     echo "The build did not produce the-device factory firmware." >&2
     exit 1
@@ -174,7 +207,7 @@ fi
 
 cp -a release/. "$build_output_dir/the-device/release/" || exit 1
 
-./bin/build-esp32.sh the-E32-device || exit 1
+build_variant the-E32-device
 if ! compgen -G 'release/firmware-the-E32-device-*.factory.bin' >/dev/null; then
     echo "The build did not produce the-E32-device factory firmware." >&2
     exit 1
