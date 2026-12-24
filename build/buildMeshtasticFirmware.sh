@@ -71,6 +71,7 @@ if [ ! -x "$PYENV_ROOT/bin/pyenv" ]; then
     git clone https://github.com/pyenv/pyenv.git "$PYENV_ROOT" || exit 1
 fi
 
+export PATH="$PYENV_ROOT/bin:$PATH"
 pyenv_init=$("$PYENV_ROOT/bin/pyenv" init - bash) || exit 1
 eval "$pyenv_init" || exit 1
 pyenv install --skip-existing 3.11 || exit 1
