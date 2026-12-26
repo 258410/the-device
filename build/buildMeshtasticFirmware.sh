@@ -138,6 +138,25 @@ replace 'src/mesh/RadioInterface.cpp' \
     'RDEF(UA_868, 868.0f, 868.6f, 1, 0, 14' \
     'RDEF(UA_868, 868.0f, 868.6f, 100, 0, 22' || exit 1
 
+# The web server route "/*" matches a single path segment, so files in subfolders
+# (translations, device images) return 404. Send unmatched paths to the static handler too.
+replace 'src/mesh/http/ContentHandler.cpp' \
+    '    insecureServer->registerNode(nodeRoot); // This has to be last' \
+    '    insecureServer->registerNode(nodeRoot); // This has to be last
+    secureServer->setDefaultNode(nodeRoot);
+    insecureServer->setDefaultNode(nodeRoot);' || exit 1
+# The default node has no path parameter, so take the path from the URL.
+replace 'src/mesh/http/ContentHandler.cpp' \
+    '    if (params->getPathParameter(0, parameter1)) {' \
+    '    const std::string url = req->getRequestString();
+    parameter1 = urlDecode(url.substr(0, url.find('\''?'\'')).erase(0, 1));
+    if (req->getMethod() == "GET" && parameter1.find("..") == std::string::npos) {' || exit 1
+replace 'src/mesh/http/ContentHandler.cpp' \
+    '        LOG_ERROR("This should not have happened");
+        res->println("ERROR: This should not have happened");' \
+    '        res->setStatusCode(404);
+        res->println("404 Not Found");' || exit 1
+
 
 
 git submodule update --init --recursive || exit 1
@@ -154,8 +173,8 @@ trap 'rm -rf -- "$build_output_dir"' EXIT
 mkdir -p "$build_output_dir/the-device/release" "$build_output_dir/the-E32-device/release" || exit 1
 
 if [ ! -f build.tar ]; then
-    echo "Downloading web UI v2.8.2..."
-    wget -O build.tar "https://github.com/meshtastic/web/releases/download/v2.8.2/build.tar" || exit 1
+    echo "Downloading web UI v2.8.3..."
+    wget -O build.tar "https://github.com/meshtastic/web/releases/download/v2.8.3/build.tar" || exit 1
     if [ ! -s build.tar ]; then
         echo "Downloaded web UI is empty." >&2
         rm -f build.tar
