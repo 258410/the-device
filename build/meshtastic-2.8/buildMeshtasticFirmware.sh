@@ -1,0 +1,178 @@
+#!/usr/bin/env bash
+
+FIRMWARE_RELEASE="${FIRMWARE_RELEASE:-v2.8.4.24904d0}"
+
+script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd) || exit 1
+cd "$script_dir" || exit 1
+
+# Setup logging
+LOG_FILE="$script_dir/buildMeshtasticFirmware-$(date +%Y%m%d-%H%M%S).log"
+exec > >(tee -a "$LOG_FILE")
+exec 2>&1
+echo "Build started at $(date)"
+echo "Log file: $LOG_FILE"
+echo "================================"
+
+packages=(
+    cppcheck libbluetooth-dev libsdbus-c++-dev libgpiod-dev libyaml-cpp-dev libjsoncpp-dev lsb-release
+)
+missing_packages=()
+
+# Skip package checks if running in Docker (dpkg-query won't be needed)
+if ! command -v dpkg-query >/dev/null 2>&1; then
+    echo "dpkg-query is required to check installed packages." >&2
+    exit 1
+fi
+
+fileName="$FIRMWARE_RELEASE"
+firmware_dir="firmware-$fileName"
+
+# Remove old firmware directory to force fresh clone
+if [ -e "$firmware_dir" ] || [ -L "$firmware_dir" ]; then
+    echo "Removing old firmware directory: $firmware_dir"
+    rm -rf "$firmware_dir" || exit 1
+fi
+
+if [ ! -e "$firmware_dir" ] && [ ! -L "$firmware_dir" ]; then
+    git clone --branch "$fileName" --single-branch \
+        https://github.com/meshtastic/firmware.git "$firmware_dir" || exit 1
+fi
+
+if [ ! -e "$firmware_dir/.git" ]; then
+    echo "Expected a firmware Git checkout at $firmware_dir." >&2
+    exit 1
+fi
+firmware_head=$(git -C "$firmware_dir" rev-parse --verify HEAD) || exit 1
+firmware_tag=$(git -C "$firmware_dir" rev-parse --verify "refs/tags/$fileName^{commit}") || exit 1
+if [ "$firmware_head" != "$firmware_tag" ]; then
+    echo "Firmware checkout is not at tag $fileName." >&2
+    exit 1
+fi
+
+for variant in the-device; do
+    if [ ! -d "$variant" ]; then
+        echo "Missing source variant: $script_dir/$variant" >&2
+        exit 1
+    fi
+    if [ -e "$firmware_dir/variants/esp32s3/$variant" ] || [ -L "$firmware_dir/variants/esp32s3/$variant" ]; then
+        rm -rf -- "$firmware_dir/variants/esp32s3/$variant" || exit 1
+    fi
+    mkdir -p "$firmware_dir/variants/esp32s3/$variant" || exit 1
+    cp -r "$variant/." "$firmware_dir/variants/esp32s3/$variant/" || exit 1
+done
+
+export PYENV_ROOT="${PYENV_ROOT:-$HOME/.pyenv}"
+
+if [ ! -x "$PYENV_ROOT/bin/pyenv" ]; then
+    if [ -e "$PYENV_ROOT" ]; then
+        echo "Cannot install pyenv: $PYENV_ROOT already exists but has no executable pyenv." >&2
+        exit 1
+    fi
+    git clone https://github.com/pyenv/pyenv.git "$PYENV_ROOT" || exit 1
+fi
+
+export PATH="$PYENV_ROOT/bin:$PATH"
+pyenv_init=$("$PYENV_ROOT/bin/pyenv" init - bash) || exit 1
+eval "$pyenv_init" || exit 1
+pyenv install --skip-existing 3.14 || exit 1
+pyenv shell 3.14 || exit 1
+
+
+
+venv_dir="$HOME/.venv-2.8"
+if [ ! -e "$venv_dir" ] && [ ! -L "$venv_dir" ]; then
+    python -m venv "$venv_dir" || exit 1
+fi
+
+if [ ! -f "$venv_dir/bin/activate" ]; then
+    echo "Cannot activate virtual environment: $venv_dir/bin/activate is missing." >&2
+    exit 1
+fi
+if ! "$venv_dir/bin/python" -c 'import sys; sys.exit(sys.version_info[:2] != (3, 14))'; then
+    echo "The virtual environment $venv_dir must use Python 3.14; replace it before continuing." >&2
+    exit 1
+fi
+. "$venv_dir/bin/activate" || exit 1
+
+cd "$firmware_dir" || exit 1
+
+# Install PlatformIO with no build isolation
+python -m pip install --upgrade pip setuptools || exit 1
+pip install -r .github/actions/setup-base/requirements.txt || exit 1
+
+replace() {
+    python - "$1" "$2" "$3" <<'PY'
+import os
+from pathlib import Path
+import sys
+
+path = Path(sys.argv[1])
+old, new = map(os.fsencode, sys.argv[2:4])
+if not old or old == new:
+    sys.exit("Replacement strings must be different and the original must not be empty.")
+
+contents = path.read_bytes()
+new_count = contents.count(new)
+old_count = contents.replace(new, b"").count(old)
+if old_count == 0 and new_count == 1:
+    print(f"Already updated: {path}")
+elif old_count != 1 or new_count != 0:
+    sys.exit(f"Expected one original or updated match in {path}; found {old_count} original and {new_count} updated.")
+else:
+    path.write_bytes(contents.replace(old, new, 1))
+    print(f"Updated: {path}")
+PY
+}
+replace 'src/mesh/RadioInterface.cpp' \
+    'RDEF(UA_433, 433.0f, 434.7f, 10, 10' \
+    'RDEF(UA_433, 433.0f, 434.7f, 100, 22' || exit 1
+
+git submodule update --init --recursive || exit 1
+
+python -m pip install --upgrade pip setuptools wheel || exit 1
+
+pio pkg install -e the-device || exit 1
+
+rm -rf -- release || exit 1
+mkdir -p release || exit 1
+build_output_dir=$(mktemp -d ../.meshtastic-firmware-build.XXXXXX) || exit 1
+trap 'rm -rf -- "$build_output_dir"' EXIT
+mkdir -p "$build_output_dir/the-device/release" || exit 1
+
+./bin/build-esp32.sh the-device || exit 1
+if ! compgen -G 'release/firmware-the-device-*.factory.bin' >/dev/null; then
+    echo "The build did not produce the-device factory firmware." >&2
+    exit 1
+fi
+
+cp -a release/. "$build_output_dir/the-device/release/" || exit 1
+
+if [ ! -s release/mt-esp32s3-ota.bin ]; then
+    ota_tmp=$(mktemp release/.mt-esp32s3-ota.XXXXXX) || exit 1
+    if ! wget -O "$ota_tmp" https://github.com/meshtastic/esp32-unified-ota/releases/download/v1.0.1/mt-esp32s3-ota.bin; then
+        rm -f "$ota_tmp"
+        exit 1
+    fi
+    if [ ! -s "$ota_tmp" ]; then
+        echo "Downloaded OTA firmware is empty." >&2
+        rm -f "$ota_tmp"
+        exit 1
+    fi
+    if ! mv "$ota_tmp" release/mt-esp32s3-ota.bin; then
+        rm -f "$ota_tmp"
+        exit 1
+    fi
+fi
+
+cp -a release/mt-esp32s3-ota.bin "$build_output_dir/the-device/release/" || exit 1
+
+tar -czf "$script_dir/meshtastic-firmware-the-device-${fileName#v}.tar.gz" \
+    -C "$build_output_dir/the-device" release || exit 1
+
+echo ""
+echo "✓ Firmware build complete!"
+echo "Release archives:"
+echo "  - meshtastic-firmware-the-device-${fileName#v}.tar.gz"
+echo ""
+echo "Build finished at $(date)"
+echo "Log file: $LOG_FILE"

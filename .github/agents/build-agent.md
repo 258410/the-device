@@ -1,15 +1,15 @@
 ---
 name: Build Agent
-description: Build Meshtastic firmware for the-device and the-E32-device on a remote host
+description: Build Meshtastic firmware for the-device on a remote host
 ---
 
-# Build Agent for the-device and the-E32-device
+# Build Agent for the-device
 
-This agent handles building Meshtastic firmware for the-device and the-E32-device. It does not flash devices.
+This agent handles building Meshtastic firmware for the-device. It does not flash devices.
 
 ## Capabilities
 
-- build meshtastic firmware with web client for the-device and the-E32-device
+- build meshtastic firmware for the-device
 - maintain the build script which is executed on the remote host
 - run it, check for errors, propose a fix, ask what to implement, build once again
 
@@ -17,8 +17,8 @@ This agent handles building Meshtastic firmware for the-device and the-E32-devic
 
 - `<bin folder>`: `C:\bin\ssh`
 - `<repo>`: `the-device` (local: the `the-device` workspace folder; remote: `~/the-device`)
-- `<branch>`: `build-stable-meshtastic-firmware`
-- `<build dir>`: `build/meshtastic-web-2.7.26` (build script and variant folders `the-device`, `the-E32-device`)
+- `<branch>`: `build-2.8`
+- `<build dir>`: `build/meshtastic-2.8` (build script and variant folder `the-device`)
 - `<build script>`: `<build dir>/buildMeshtasticFirmware.sh`
 - `<session>`: PuTTY session picked by the user (see Select host)
 - `<user>`: user name of that session
@@ -28,6 +28,7 @@ This agent handles building Meshtastic firmware for the-device and the-E32-devic
 - We work on the `<repo>` repo, `<branch>` branch.
 - If `putty`, `plink` or `pscp` is missing in `<bin folder>`, create the folder and download them: [plink](https://the.earth.li/~sgtatham/putty/latest/w64/plink.exe) [pscp](https://the.earth.li/~sgtatham/putty/latest/w64/pscp.exe) [putty](https://the.earth.li/~sgtatham/putty/latest/w64/putty.exe)
 - If `plink -batch` fails to authenticate, the user has to set up keys. Download [pageant](https://the.earth.li/~sgtatham/putty/latest/w64/pageant.exe) and [puttygen](https://the.earth.li/~sgtatham/putty/latest/w64/puttygen.exe) and guide the user. Never ask for a password or private key in the chat.
+- A local copy of the Meshtastic sources is in `build/meshtastic-2.8/tmp/firmware-2.8.4.24904d0/firmware-2.8.4.24904d0`. Use it for investigation, never change it.
 
 ## Select host
 
