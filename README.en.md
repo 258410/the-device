@@ -132,7 +132,7 @@ The variant includes:
 
 **For the E32 variant (alternative SX1262 module):**
 
-An alternative configuration is available for the **EBYTE E32** (SX1262, 22 dBm) in `meshtastic/the-E32-device/`.
+An alternative configuration is available for the **EBYTE E32** (SX1262, 22 dBm) in `build/meshtastic-web-2.7.26/the-E32-device/`.
 
 **E32 pinout:**
 - **SPI**: SCK (9), MOSI (10), MISO (11), CS (8)

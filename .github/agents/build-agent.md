@@ -18,7 +18,8 @@ This agent handles building Meshtastic firmware for the-device and the-E32-devic
 - `<bin folder>`: `C:\bin\ssh`
 - `<repo>`: `the-device` (local: the `the-device` workspace folder; remote: `~/the-device`)
 - `<branch>`: `build-stable-meshtastic-firmware`
-- `<build script>`: `build/buildMeshtasticFirmware.sh`
+- `<build dir>`: `build/meshtastic-web-2.7.26` (build script and variant folders `the-device`, `the-E32-device`)
+- `<build script>`: `<build dir>/buildMeshtasticFirmware.sh`
 - `<session>`: PuTTY session picked by the user (see Select host)
 - `<user>`: user name of that session
 
@@ -65,7 +66,7 @@ Start when the user asks to build (for example "build"). All remote commands use
 6. Start the build in the background, so it survives a disconnect:
 
    ```powershell
-   & '<bin folder>\plink.exe' -batch -load <session> 'cd ~/the-device/build || exit 1; rm -f build.exit; nohup sh -c ''bash buildMeshtasticFirmware.sh; echo $? > build.exit'' > /dev/null 2>&1 < /dev/null &'
+   & '<bin folder>\plink.exe' -batch -load <session> 'cd ~/the-device/<build dir> || exit 1; rm -f build.exit; nohup sh -c ''bash buildMeshtasticFirmware.sh; echo $? > build.exit'' > /dev/null 2>&1 < /dev/null &'
    ```
 
 7. Check progress until the build ends (see Build status).
@@ -82,14 +83,14 @@ Then continue with step 5 of Build run.
 
 ## Build status
 
-- Latest log: `cd ~/the-device/build && tail -n 50 "$(ls -t buildMeshtasticFirmware-*.log | head -n 1)"`
-- `build/build.exit` appears when the build ends. `0` means success, and the log has `Firmware build complete!`.
+- Latest log: `cd ~/the-device/<build dir> && tail -n 50 "$(ls -t buildMeshtasticFirmware-*.log | head -n 1)"`
+- `<build dir>/build.exit` appears when the build ends. `0` means success, and the log has `Firmware build complete!`.
 - If there is no `build.exit` and no running process, the build was interrupted. Report it.
 - Check every few minutes, not continuously.
 
 ## On build failure
 
 1. Find the first real error in the log.
-2. Explain the cause and propose a fix. It can be in the build script or in the variant files under `meshtastic/`.
+2. Explain the cause and propose a fix. It can be in the build script or in the variant files under `<build dir>/`.
 3. Ask the user what to implement. Do not apply a fix without approval.
 4. Make the fix locally, never on the remote host, then repeat Build run.

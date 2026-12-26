@@ -50,15 +50,15 @@ if [ "$firmware_head" != "$firmware_tag" ]; then
 fi
 
 for variant in the-device the-E32-device; do
-    if [ ! -d "../meshtastic/$variant" ]; then
-        echo "Missing source variant: ../meshtastic/$variant" >&2
+    if [ ! -d "$variant" ]; then
+        echo "Missing source variant: $script_dir/$variant" >&2
         exit 1
     fi
     if [ -e "$firmware_dir/variants/esp32s3/$variant" ] || [ -L "$firmware_dir/variants/esp32s3/$variant" ]; then
         rm -rf -- "$firmware_dir/variants/esp32s3/$variant" || exit 1
     fi
     mkdir -p "$firmware_dir/variants/esp32s3/$variant" || exit 1
-    cp -r "../meshtastic/$variant/." "$firmware_dir/variants/esp32s3/$variant/" || exit 1
+    cp -r "$variant/." "$firmware_dir/variants/esp32s3/$variant/" || exit 1
 done
 
 export PYENV_ROOT="${PYENV_ROOT:-$HOME/.pyenv}"
@@ -277,7 +277,7 @@ echo "Log file: $LOG_FILE"
 # rm -rf ~/.platformio
 # rm -rf ~/.pio-build-*
 # rm -rf ~/.venv
-# rm -rf ~/the-device/build/firmware-* 
+# rm -rf ~/the-device/build/meshtastic-web-2.7.26/firmware-*
 # cd ~/the-device
 # git pull
-# bash build/buildMeshtasticFirmware.sh
+# bash build/meshtastic-web-2.7.26/buildMeshtasticFirmware.sh
